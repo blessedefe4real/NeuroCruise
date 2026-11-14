@@ -30,11 +30,12 @@ from .base import Controller, Observation
 class ACCMPC(Controller):
     def __init__(self, horizon: int = 60, predictor: LeadPredictor | None = None,
                  acc: ACCParams = ACCParams(), veh: VehicleParams = VehicleParams(),
-                 weights: MPCWeights = MPCWeights(), name: str | None = None):
+                 weights: MPCWeights = MPCWeights(), name: str | None = None, robust: bool = False):
         self.N = horizon
+        self.robust = robust   # tighten the safety constraint with the forecaster's lower quantile
         self.acc, self.veh, self.w = acc, veh, weights
         self.predictor = predictor or ConstantVelocity()
-        self.name = name or f"MPC-{self.predictor.name.upper()}"
+        self.name = name or f"MPC-{self.predictor.name.upper()}" + ("-Robust" if robust else "")
         self.A, self.B, self.E = discretize(veh, acc.ts)
         self.solve_times: list[float] = []
         self._build()
@@ -103,6 +104,7 @@ class ACCMPC(Controller):
         self.Acon = sparse.csc_matrix(np.vstack(rows))
         self._r_dyn = slice(0, 3 * N)
         self._r_du = slice(4 * N, 5 * N)
+        self._r_safe = slice(5 * N, 6 * N)
         inf = 1e9
         du = p.jerk_max * p.ts
         self.l0 = np.concatenate([np.zeros(3 * N), np.full(N, p.u_min), np.full(N, -du),
@@ -136,6 +138,12 @@ class ACCMPC(Controller):
         lo, hi = self.l0.copy(), self.u0.copy()
         lo[self._r_dyn] = beq; hi[self._r_dyn] = beq
         du = p.jerk_max * p.ts
+        lower = getattr(self.predictor, "last_lower", None)
+        if self.robust and lower is not None:
+            # gap is linear in v_lead: pessimistic gap = nominal - ts * cumsum(v_med - v_low)
+            # (d_k depends on w_0..w_{k-1}, each entering through E = [ts, 0, 0])
+            shortfall = p.ts * np.cumsum(np.maximum(v_lead_pred - lower, 0.0))[:N]
+            lo[self._r_safe] = p.d_min + shortfall
         lo[self._r_du.start] = obs.u_prev - du
         hi[self._r_du.start] = obs.u_prev + du
 

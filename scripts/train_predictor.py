@@ -50,9 +50,11 @@ def main():
     ap.add_argument("--batch", type=int, default=512)
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--quantiles", default="", help="e.g. 0.1,0.5,0.9 for a probabilistic model")
     args = ap.parse_args()
     torch.manual_seed(args.seed)
-    cfg = GRUConfig()
+    qs = tuple(float(q) for q in args.quantiles.split(",")) if args.quantiles else ()
+    cfg = GRUConfig(quantiles=qs)
 
     train_sc = traces(range(0, args.n_train))
     val_sc = traces(range(5000, 5060))
@@ -70,7 +72,17 @@ def main():
     model = LeadGRU(cfg)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=args.epochs * (len(ftr) // args.batch + 1))
-    loss_fn = nn.SmoothL1Loss(beta=0.05)
+    huber = nn.SmoothL1Loss(beta=0.05)
+    q_t = torch.tensor(qs, dtype=torch.float32) if qs else None
+
+    def loss_fn(pred, y):
+        if q_t is None:
+            return huber(pred, y)
+        e = y.unsqueeze(-1) - pred                      # pinball (quantile) loss
+        return torch.mean(torch.maximum(q_t * e, (q_t - 1) * e))
+
+    def median(pred):
+        return pred[..., len(qs) // 2] if qs else pred
     best, best_state, history = 1e9, None, []
     for ep in range(args.epochs):
         model.train()
@@ -86,7 +98,7 @@ def main():
             tot += loss.item() * len(idx)
         model.eval()
         with torch.no_grad():
-            val_rmse = torch.sqrt(torch.mean((model(fva, vva) - Yva_t) ** 2)).item() * V_SCALE
+            val_rmse = torch.sqrt(torch.mean((median(model(fva, vva)) - Yva_t) ** 2)).item() * V_SCALE
         history.append({"epoch": ep + 1, "train_loss": tot / len(ftr), "val_rmse_mps": val_rmse})
         print(f"epoch {ep + 1:2d}  train {tot / len(ftr):.4f}  val RMSE {val_rmse:.3f} m/s  ({time.time() - t0:.0f}s)")
         if val_rmse < best:
@@ -98,12 +110,23 @@ def main():
 
     gru = GRUPredictor(model, cfg)
     curves = eval_horizon_rmse([ConstantVelocity(), ConstantAcceleration(), gru], test_sc, cfg)
+    extra = {}
+    if qs:   # empirical coverage of the [q_lo, q_hi] band on unseen traffic
+        X, Y = build_dataset(test_sc, cfg, stride=10, seed=7)
+        f, v = make_features(X, 0.1)
+        with torch.no_grad():
+            P = model(torch.from_numpy(f), torch.from_numpy(v)).numpy()
+        inside = (Y >= P[..., 0]) & (Y <= P[..., -1])
+        below_lo = (Y < P[..., 0])
+        extra = {"band": [qs[0], qs[-1]], "coverage": float(inside.mean()),
+                 "frac_below_lower": float(below_lo.mean())}
+        print("quantile band coverage", extra)
     summary = {n: {"rmse_1s": float(c[10]), "rmse_3s": float(c[30]), "rmse_6s": float(c[-1]),
                    "rmse_mean": float(c.mean())} for n, c in curves.items()}
     Path("results").mkdir(exist_ok=True)
-    json.dump({"train_history": history, "test_forecast_rmse": summary,
+    json.dump({"train_history": history, "test_forecast_rmse": summary, "quantile_eval": extra,
                "curves": {n: c.tolist() for n, c in curves.items()}},
-              open("results/predictor_eval.json", "w"), indent=2)
+              open(f"results/predictor_eval{'_q' if qs else ''}.json", "w"), indent=2)
     print(json.dumps(summary, indent=2))
 
 

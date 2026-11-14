@@ -31,6 +31,11 @@ class GRUConfig:
     horizon: int = 60         # 6 s at 10 Hz (matches PH = 60 in the dissertation)
     hidden: int = 64
     layers: int = 2
+    quantiles: tuple = ()      # e.g. (0.1, 0.5, 0.9) -> probabilistic forecaster
+
+    @property
+    def n_out(self) -> int:
+        return max(1, len(self.quantiles))
 
 
 if nn is not None:
@@ -42,14 +47,17 @@ if nn is not None:
                               num_layers=cfg.layers, batch_first=True)
             self.head = nn.Sequential(
                 nn.Linear(cfg.hidden + 1, 128), nn.GELU(),
-                nn.Linear(128, cfg.horizon - 1),
+                nn.Linear(128, (cfg.horizon - 1) * cfg.n_out),
             )
 
         def forward(self, seq, v_now):
             # seq: (B, H, 2)  v_now: (B, 1)
             _, h = self.gru(seq)
             z = torch.cat([h[-1], v_now], dim=-1)
-            return self.head(z)            # (B, horizon-1) normalised deltas
+            out = self.head(z)             # normalised deltas
+            if self.cfg.quantiles:
+                out = out.view(-1, self.cfg.horizon - 1, self.cfg.n_out)
+            return out
 
 
 def make_features(history: np.ndarray, ts: float):
@@ -81,15 +89,22 @@ def build_dataset(scenarios, cfg: GRUConfig, stride: int = 5, noise_std: float =
 class GRUPredictor(LeadPredictor):
     name = "gru"
 
-    def __init__(self, model, cfg: GRUConfig, ts: float = 0.1):
+    def __init__(self, model, cfg: GRUConfig, ts: float = 0.1, lower_q: float = 0.1):
         self.model = model.eval()
         self.cfg = cfg
         self.ts = ts
+        self.last_lower = None
+        if cfg.quantiles:
+            self.name = "qgru"
+            qs = list(cfg.quantiles)
+            self._i_med = int(np.argmin([abs(q - 0.5) for q in qs]))
+            self._i_lo = int(np.argmin([abs(q - lower_q) for q in qs]))
 
     @classmethod
     def load(cls, path, ts: float = 0.1):
         ckpt = torch.load(path, map_location="cpu", weights_only=False)
-        cfg = GRUConfig(**ckpt["cfg"])
+        c = dict(ckpt["cfg"]); c["quantiles"] = tuple(c.get("quantiles", ()))
+        cfg = GRUConfig(**c)
         model = LeadGRU(cfg)
         model.load_state_dict(ckpt["state_dict"])
         return cls(model, cfg, ts)
@@ -103,7 +118,15 @@ class GRUPredictor(LeadPredictor):
         feats, v_now = make_features(hist[None], ts)
         with torch.no_grad():
             d = self.model(torch.from_numpy(feats), torch.from_numpy(v_now)).numpy()[0]
-        fut = np.concatenate([[hist[-1]], hist[-1] + d * V_SCALE])
+        if self.cfg.quantiles:
+            lo = d[:, self._i_lo]
+            d = d[:, self._i_med]
+            self.last_lower = self._shape(hist[-1], np.minimum(lo, d), horizon)
+        return self._shape(hist[-1], d, horizon)
+
+    @staticmethod
+    def _shape(v0, d, horizon):
+        fut = np.concatenate([[v0], v0 + d * V_SCALE])
         if horizon <= len(fut):
             fut = fut[:horizon]
         else:
