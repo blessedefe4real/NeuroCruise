@@ -18,6 +18,7 @@ NeuroCruise is an open-source adaptive cruise control (ACC) research stack. It c
 | **Bayesian auto-tuning** | Optuna TPE over cost weights and horizon | −50 % safe-distance violation vs. textbook MPC, 8× faster solve |
 | **Neural MPC** | MLP distilled from the MPC with DAgger, plus an MPC safety fallback | same safety as the MPC at **0.03 ms/step (≈18× faster)**, so it fits embedded ECUs |
 | **Deep RL** | Soft Actor-Critic in a Gymnasium env, plus an RSS-style safety shield | an honest study of why RL needs a shield: collisions without it, over-cautious with it |
+| **Real-world validation** | 406 real drivers from NGSIM US-101 (9.2 h at 10 Hz), sim-to-real study and fine-tuning | closes a measured sim-to-real gap: the fine-tuned forecaster beats every baseline on real traffic |
 
 It is the v2 of my MSc dissertation, *"Simulation and Analysis of Adaptive Cruise Control using Model Predictive Control"* (MSc Advanced Control Systems, University of Salford, 2025). The original MATLAB/Simulink work is kept in [`legacy/matlab`](legacy/matlab).
 
@@ -69,6 +70,39 @@ All numbers come from `python scripts/benchmark.py`: **30 held-out random-traffi
 
 The right-hand panel shows why the probabilistic model matters. One second into a hard brake, the median forecast under-predicts how far the lead will slow at 6 s, but the truth stays inside the 10–90 % band. The robust MPC plans against the lower edge of that band.
 
+### Real-world validation: NGSIM US-101
+
+![Real-world validation](docs/figures/real_world_validation.png)
+
+To check that the results are not an artefact of my own traffic generator, every controller was re-run behind **real drivers**. The FHWA NGSIM dataset contains every vehicle on a 640 m stretch of US-101 in Los Angeles, recorded at 10 Hz. 406 passenger-car trajectories (9.2 hours of driving) were split by vehicle into 203 for fine-tuning and 203 held out for testing. This is congested rush-hour traffic, with a median speed of 7.9 m/s and constant stop-and-go. That is far from the 12–32 m/s synthetic highway traffic the models were trained on.
+
+| Lead-speed RMSE on 203 unseen real drivers (m/s) | @1 s | @3 s | @6 s | mean |
+|---|---|---|---|---|
+| Constant velocity | 0.89 | 1.84 | 2.93 | 1.74 |
+| Constant acceleration | 1.09 | 2.11 | 3.17 | 1.96 |
+| GRU trained on synthetic traffic only (zero-shot) | 1.43 | 3.13 | 3.66 | 2.56 |
+| **GRU fine-tuned on real traffic** | **0.80** | **1.61** | **2.58** | **1.52** |
+
+| Closed loop behind 50 real drivers (median) | Collisions | Min TTC [s] ↑ | Max safe-dist. violation [m] ↓ | Jerk RMS ↓ | Max decel ↓ |
+|---|---|---|---|---|---|
+| PID | 0 | 5.23 | 2.92 | 0.578 | 1.45 |
+| MPC-CV (textbook) | 0 | 4.58 | 3.58 | 0.513 | 1.40 |
+| MPC-GRU (synthetic, zero-shot) | 0 | 5.01 | 2.64 | 0.932 | 1.55 |
+| **MPC-GRU-NGSIM (fine-tuned)** | 0 | 4.99 | 2.92 | **0.503** | **1.33** |
+| MPC-QGRU-Robust | 0 | 5.04 | 2.23 | 1.020 | 1.58 |
+| NeuralMPC + Fallback | 0 | 5.20 | 2.59 | 0.870 | 1.70 |
+| SAC + Shield | 0 | 6.17 | 1.41 | 0.874 | 1.59 |
+| MPC-Oracle (upper bound) | 0 | 5.75 | 1.89 | 0.266 | 1.03 |
+
+**What the real data showed**
+
+1. **There is a real sim-to-real gap.** Trained only on synthetic traffic, the GRU forecasts real drivers *worse* than the naive constant-velocity guess (2.56 vs 1.74 m/s RMSE). Its 80 % uncertainty band only covers 51 % of real outcomes, so it is over-confident outside its training distribution.
+2. **A small amount of real data closes it.** Fine-tuning on 203 real trajectories (72k windows, a few minutes on a CPU) cuts the forecast error by 41 %, and the result is 12 % better than constant velocity at every horizon.
+3. **Better forecasts mean smoother driving.** Behind real drivers, MPC-GRU-NGSIM is the smoothest deployable controller: lowest jerk and lowest peak braking. It also has 18 % less safe-distance violation than the textbook MPC. The zero-shot GRU also gave fewer safe-distance violations, but its poor forecasts made the car twitchy (jerk 0.93).
+4. **Every controller stayed collision-free** on the real traces, which are slower and less extreme than the synthetic hard-brake and cut-in tests.
+
+Reproduce with `python scripts/fetch_ngsim.py && python scripts/validate_real.py`. The fetch script downloads the speed traces from the public U.S. DOT API. Raw data is not redistributed here. NGSIM is provided by FHWA under CC BY-SA.
+
 ### From dissertation (v1) to NeuroCruise (v2)
 
 ![Legacy vs NeuroCruise](docs/figures/legacy_vs_neurocruise.png)
@@ -118,6 +152,7 @@ neurocruise/
 ├── predictors/         # CV, CA, oracle, GRU and quantile-GRU forecasters
 ├── imitation.py        # neural MPC (DAgger) + NumPy inference + MPC fallback
 ├── rl/                 # Gymnasium env, SAC controller, RSS-style safety shield
+├── datasets.py         # NGSIM US-101 real-trajectory loader
 ├── simulate.py         # closed-loop runner with radar noise and cut-in events
 └── metrics.py          # TTC, headway, jerk, safe-distance violation, RMSE, settling
 app.py                  # Streamlit dashboard
@@ -144,6 +179,7 @@ python scripts/train_predictor.py --quantiles 0.1,0.5,0.9 --out models/lead_qgru
 python scripts/train_neural_mpc.py                                       # DAgger, ~15 min
 python scripts/tune_mpc.py --trials 30                                   # Optuna, ~6 min
 python scripts/train_rl.py --steps 200000                                # SAC, ~1-2 h
+python scripts/fetch_ngsim.py && python scripts/validate_real.py         # real-world validation, ~10 min
 python scripts/make_figures.py
 ```
 
@@ -163,7 +199,8 @@ print(compute_metrics(simulate(mpc, S.hard_brake())))
 * **No data leakage.** Training seeds `0–599`, validation `5000+`, DAgger `600+`, Optuna `7000+` and test `10000–10029` are disjoint. The four named scenarios are never trained on.
 * **Same plant for everyone.** Every controller sees noisy radar (σ = 0.05 m/s), the same 0.5 s actuator lag and the same rate and saturation limits.
 * **RL training.** SAC trained for 130k steps; the evaluation return plateaued after about 90k steps, so that checkpoint is kept (see diagnostics figure).
-* **Limitations.** Synthetic traffic only. Validation on real trajectory datasets (highD / NGSIM) is the next step, and both need registration to download.
+* **Real data.** Controllers are designed and trained on synthetic traffic, then validated on held-out real NGSIM drivers. The NGSIM-fine-tuned forecaster only ever sees the 203 fine-tuning vehicles.
+* **Limitations.** NGSIM speeds come from video and are noisy, so they are smoothed with a 1.1 s Savitzky-Golay filter. US-101 is congested urban-freeway traffic; free-flow motorway data (e.g. highD, which needs a research licence) is a natural next test.
 
 ## Roadmap
 
@@ -175,7 +212,8 @@ print(compute_metrics(simulate(mpc, S.hard_brake())))
 - [x] Neural MPC via DAgger with safety fallback
 - [x] SAC deep-RL agent with RSS-style safety shield
 - [x] Streamlit dashboard, Monte-Carlo benchmark, CI
-- [ ] Validation on real trajectories (highD / NGSIM)
+- [x] Real-world validation and sim-to-real fine-tuning on NGSIM US-101
+- [ ] Free-flow motorway validation on highD (research licence)
 - [ ] Multi-vehicle platoon / string-stability study
 - [ ] C code generation of the neural MPC for a microcontroller target
 

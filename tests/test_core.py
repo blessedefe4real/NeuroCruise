@@ -62,3 +62,13 @@ def test_mpc_fixes_dissertation_instability():
 def test_pid_runs():
     m = compute_metrics(simulate(PIDACC(), S.random_traffic(10000)))
     assert not m["collision"]
+
+
+def test_ngsim_file_roundtrip(tmp_path):
+    from neurocruise.datasets import load_speed_traces, real_scenarios, write_speed_file
+    traces = [S.random_traffic(s, duration=65).v_lead for s in (1, 2)]
+    path = tmp_path / "t.bin.gz"
+    write_speed_file(path, traces)
+    back = load_speed_traces(path, smooth=False)
+    assert len(back) == 2 and np.max(np.abs(back[0] - traces[0])) < 0.006
+    assert real_scenarios(back)[0].steps == len(traces[0])
