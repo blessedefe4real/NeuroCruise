@@ -1,5 +1,6 @@
 name: CI
 on: [push, pull_request]
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -14,12 +15,41 @@ jobs:
       - name: Install
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -e ".[ml,app,dev]"
-      - name: Unit tests
-        run: pytest -q
+          pip install -e ".[ml,app,dev]" mypy pytest-cov
       - name: Lint
         run: ruff check . --select E,F,W --ignore E731,E702,E501
+      - name: Type check
+        if: matrix.python-version == '3.12'
+        run: mypy
+      - name: Unit tests with coverage
+        run: pytest -q --cov --cov-report=term --cov-report=xml
+      - name: Embedded C code generation, compile and bit-accuracy check
+        run: python scripts/export_c.py
       - name: Dashboard smoke test
         run: python -c "from streamlit.testing.v1 import AppTest; at = AppTest.from_file('app.py', default_timeout=300).run(); assert not at.exception, at.exception"
       - name: Benchmark smoke run
         run: python scripts/benchmark.py --quick
+
+  ros2:
+    runs-on: ubuntu-latest
+    container: ros:jazzy
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install NeuroCruise core (no torch needed for mpc_cv)
+        run: |
+          apt-get update && apt-get install -y python3-pip python3-pytest python3-numpy python3-scipy \
+            python3-pandas python3-matplotlib python3-tabulate
+          pip install --break-system-packages osqp
+          pip install --break-system-packages --no-deps -e .
+      - name: Build ROS 2 package
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ros2 && colcon build --packages-select neurocruise_ros
+      - name: Software-in-the-loop test over ROS 2 topics
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          source ros2/install/setup.bash
+          python3 -m pytest -q ros2/neurocruise_ros/test

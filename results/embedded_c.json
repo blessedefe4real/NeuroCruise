@@ -1,0 +1,11 @@
+{
+  "test_vectors": 2900,
+  "max_abs_error_mps2": 1.8824478149603863e-06,
+  "mean_abs_error_mps2": 2.797950818030047e-07,
+  "x86_ns_per_step": 11935.0,
+  "object_text_bytes": 78535,
+  "object_data_bytes": 0,
+  "weights_bytes": 77316,
+  "multiply_accumulates": 19072,
+  "tanh_calls": 257
+}

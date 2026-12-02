@@ -50,6 +50,7 @@ def main():
     ap.add_argument("--batch", type=int, default=512)
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--eval-out", default=None, help="where to write the evaluation JSON")
     ap.add_argument("--quantiles", default="", help="e.g. 0.1,0.5,0.9 for a probabilistic model")
     args = ap.parse_args()
     torch.manual_seed(args.seed)
@@ -126,7 +127,7 @@ def main():
     Path("results").mkdir(exist_ok=True)
     json.dump({"train_history": history, "test_forecast_rmse": summary, "quantile_eval": extra,
                "curves": {n: c.tolist() for n, c in curves.items()}},
-              open(f"results/predictor_eval{'_q' if qs else ''}.json", "w"), indent=2)
+              open(args.eval_out or f"results/predictor_eval{'_q' if qs else ''}.json", "w"), indent=2)
     print(json.dumps(summary, indent=2))
 
 

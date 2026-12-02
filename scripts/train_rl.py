@@ -21,24 +21,27 @@ def main():
     ap.add_argument("--steps", type=int, default=300_000)
     ap.add_argument("--out", default="models/sac_acc.zip")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--ckpt", default="models/rl_ckpt")
+    ap.add_argument("--curve", default="results/rl_learning_curve.json")
     args = ap.parse_args()
 
     env = Monitor(ACCEnv(seeds=range(0, 500)))
+    env.reset(seed=args.seed)
     eval_env = Monitor(ACCEnv(seeds=range(5000, 5020)))
-    Path("models/rl_ckpt").mkdir(parents=True, exist_ok=True)
+    Path(args.ckpt).mkdir(parents=True, exist_ok=True)
     cb = EvalCallback(eval_env, n_eval_episodes=10, eval_freq=10_000, deterministic=True,
-                      best_model_save_path="models/rl_ckpt", log_path="models/rl_ckpt", verbose=0)
+                      best_model_save_path=args.ckpt, log_path=args.ckpt, verbose=0)
     model = SAC("MlpPolicy", env, seed=args.seed, learning_rate=3e-4, buffer_size=300_000,
                 batch_size=256, gamma=0.99, tau=0.005, train_freq=1, learning_starts=5_000,
                 policy_kwargs=dict(net_arch=[256, 256]), verbose=0, device="cpu")
     model.learn(total_timesteps=args.steps, callback=cb, progress_bar=False)
-    best = Path("models/rl_ckpt/best_model.zip")
+    best = Path(args.ckpt) / "best_model.zip"
     model = SAC.load(best) if best.exists() else model
     model.save(args.out)
-    ev = np.load("models/rl_ckpt/evaluations.npz")
+    ev = np.load(Path(args.ckpt) / "evaluations.npz")
     curve = {"timesteps": ev["timesteps"].tolist(), "mean_return": ev["results"].mean(axis=1).tolist()}
     Path("results").mkdir(exist_ok=True)
-    json.dump(curve, open("results/rl_learning_curve.json", "w"), indent=1)
+    json.dump(curve, open(args.curve, "w"), indent=1)
     print("saved", args.out, "best eval return", max(curve["mean_return"]))
 
 

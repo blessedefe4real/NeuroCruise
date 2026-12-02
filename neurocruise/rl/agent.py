@@ -61,10 +61,10 @@ class SACController(Controller):
         import time
         t0 = time.perf_counter()
         x = make_obs(obs.d, obs.v, obs.a, obs.u_prev, obs.lead_history, self.acc)
-        a, _ = self.model.predict(x, deterministic=True)
-        a = float(np.clip(a[0], -1, 1))
+        action, _ = self.model.predict(x, deterministic=True)
+        a_n = float(np.clip(action[0], -1, 1))
         p = self.acc
-        u = p.u_max * a if a >= 0 else -p.u_min * a
+        u: float = p.u_max * a_n if a_n >= 0 else -p.u_min * a_n
         if self.shield:
             u = self.shield(u, obs)
         du = p.jerk_max * p.ts

@@ -18,13 +18,24 @@ NeuroCruise is an open-source adaptive cruise control (ACC) research stack. It c
 | **Bayesian auto-tuning** | Optuna TPE over cost weights and horizon | −50 % safe-distance violation vs. textbook MPC, 8× faster solve |
 | **Neural MPC** | MLP distilled from the MPC with DAgger, plus an MPC safety fallback | same safety as the MPC at **0.03 ms/step (≈18× faster)**, so it fits embedded ECUs |
 | **Deep RL** | Soft Actor-Critic in a Gymnasium env, plus an RSS-style safety shield | an honest study of why RL needs a shield: collisions without it, over-cautious with it |
+| **Robustness** | 20 imperfection settings: actuator-lag mismatch, radar latency and dropouts, actuator dead time, road grade | learned MPCs stay collision-free; the textbook MPC crashes under heavy lag or latency |
+| **Platoon string stability** | 8-car platoon, braking-pulse test and real-driver leader, time gaps 0.6–2.0 s | MPC-GRU string-stable at 0.8 s (textbook MPC: 1.2 s); 72 % less braking at the back of the queue |
+| **Embedded and ROS 2** | C99 code generation for the neural MPC; ROS 2 controller and simulator nodes | bit-accurate (max error 2×10⁻⁶ m/s²); SIL test in `ros:jazzy` on every push |
 | **Real-world validation** | 406 real drivers from NGSIM US-101 (9.2 h at 10 Hz), sim-to-real study and fine-tuning | closes a measured sim-to-real gap: the fine-tuned forecaster beats every baseline on real traffic |
 
 It is the v2 of my MSc dissertation, *"Simulation and Analysis of Adaptive Cruise Control using Model Predictive Control"* (MSc Advanced Control Systems, University of Salford, 2025). The original MATLAB/Simulink work is kept in [`legacy/matlab`](legacy/matlab).
 
-![Hard-brake scenario](docs/figures/scenario_hard_brake.png)
+![Demo: textbook MPC vs learning-augmented MPC in a hard-brake event](docs/figures/demo.gif)
 
-**Try it interactively:** `streamlit run app.py` opens a dashboard where you pick the scenario, set speed, time gap, radar noise and controllers, then compare the KPIs side by side.
+**Try it interactively:** `streamlit run app.py` (or `docker run -p 8501:8501 neurocruise`) opens a dashboard where you pick the scenario, set speed, time gap, radar noise and controllers, then compare the KPIs side by side.
+
+**At a glance**
+
+* Learned traffic forecasting cuts the worst safe-distance violation of a textbook MPC by **40 %** (paired 95 % CI −43 % to −37 %, 30 unseen traffic seeds).
+* Behind **406 real drivers** (NGSIM US-101) the fine-tuned controller is the smoothest deployable option.
+* An 8-car platoon of MPC-GRU cars stays **string-stable down to a 0.8 s time gap**. The textbook MPC and PID need at least 1.2 s.
+* Across 20 robustness settings (actuator mismatch, radar latency and dropouts, dead time, hills) only the textbook MPC ever crashed.
+* The distilled neural MPC ships as **verified C99 code** (77 KB, no malloc), and every controller runs as a **ROS 2** node tested in CI.
 
 ---
 
@@ -103,6 +114,73 @@ To check that the results are not an artefact of my own traffic generator, every
 
 Reproduce with `python scripts/fetch_ngsim.py && python scripts/validate_real.py`. The fetch script downloads the speed traces from the public U.S. DOT API. Raw data is not redistributed here. NGSIM is provided by FHWA under CC BY-SA.
 
+### Statistical confidence
+
+Every closed-loop comparison is **paired**: two controllers drive the same 30 unseen traffic seeds, and 5,000 bootstrap resamples of the per-seed relative change give the 95 % confidence interval ([`results/statistics.md`](results/statistics.md)).
+
+| Comparison | Metric | Median change | 95 % CI | Seeds where it is lower |
+|---|---|---|---|---|
+| MPC-GRU vs MPC-CV | max safe-distance violation | **−40.1 %** | −42.9 … −36.7 % | 93 % |
+| MPC-GRU vs MPC-CV | min time-to-collision | **+19.7 %** | +14.0 … +22.0 % | 7 % |
+| MPC-GRU-Tuned vs MPC-CV | max safe-distance violation | **−49.5 %** | −52.1 … −46.8 % | 93 % |
+| MPC-QGRU-Robust vs MPC-GRU | max safe-distance violation | −6.3 % | −14.0 … −0.5 % | 73 % |
+| NeuralMPC vs MPC-GRU | max safe-distance violation | −3.8 % | −8.6 … 0.0 % | 63 % |
+| MPC-GRU vs MPC-CA | max safe-distance violation | −1.9 % | −7.0 … +0.4 % | 60 % |
+
+The last row is reported honestly: on synthetic traffic, the GRU's edge over a well-built constant-acceleration model is **not** statistically significant. Its advantage shows up on real drivers, in platoons and under sensor imperfections.
+
+**Training-seed variance** (each model retrained from scratch with different seeds, then evaluated on the same 30 runs):
+
+| Model | Seeds | Min TTC [s] | Max violation [m] | Collisions (of 30) per seed |
+|---|---|---|---|---|
+| MPC-GRU | 3 | 3.810 ± 0.005 | 3.22 ± 0.02 | 0, 0, 0 |
+| SAC (raw) | 3 | 1.55 ± 2.44 | 10.7 ± 6.7 | 1, 1, 22 |
+| SAC + Shield | 3 | 4.50 ± 0.21 | 3.8 ± 1.7 | 0, 0, 0 |
+
+The learning-augmented MPC is reproducible to the third decimal. Deep RL is not: one of the three SAC seeds never learned to keep a safe gap. The safety shield is what makes RL usable at all.
+
+### Robustness to real-world imperfections
+
+![Robustness](docs/figures/robustness.png)
+
+Each factor was varied on its own, over 8 scenarios per setting (hard brake, cut-in and 6 random traffic runs). Every controller assumes the nominal 0.5 s actuator lag and perfect sensing.
+
+* **Only the textbook MPC-CV crashed**: once with a sluggish actuator (τ = 0.9 s) and once with 0.3 s radar latency, both in the hard-brake test.
+* Radar latency is the most damaging factor for every controller. Dropouts of up to 30 % barely matter, because the planners hold the last frame.
+* The uncertainty-aware MPC degrades the most gracefully among the MPCs. The shielded RL agent keeps the smallest violations but, as above, drives far less smoothly.
+
+### Platoon string stability
+
+![String stability](docs/figures/string_stability.png)
+
+A string of ACC cars is **string-stable** if a disturbance shrinks, rather than grows, as it passes down the line. That is the difference between ACC damping traffic jams and creating them. Eight cars follow a braking pulse (20 → 14 m/s); the metric is the worst car-to-car gain in speed deviation, which must be ≤ 1.
+
+| Max car-to-car gain | 0.6 s | 0.8 s | 1.0 s | 1.2 s | 1.5 s | 2.0 s |
+|---|---|---|---|---|---|---|
+| PID | 1.126 | 1.060 | 1.014 | 0.993 | 0.976 | 0.966 |
+| MPC-CV (textbook) | 1.566 | 1.381 | 1.015 | 0.998 | 0.984 | 0.974 |
+| **MPC-GRU** | **1.005** | **0.989** | **0.983** | **0.980** | **0.976** | **0.971** |
+| MPC-QGRU-Robust | 1.014 | 0.992 | 0.987 | 0.984 | 0.980 | 0.972 |
+
+Forecasting the car ahead acts like anticipation. MPC-GRU stays string-stable down to a **0.8 s** gap, while the textbook MPC needs 1.2 s and amplifies disturbances by 38 % per car at 0.8 s. Behind a real NGSIM driver at a 1.0 s gap, the eighth car brakes at 0.73 m/s² with MPC-GRU against 2.58 m/s² with MPC-CV (right-hand panels). Shorter stable gaps mean more cars per lane per hour.
+
+### Embedded deployment and ROS 2
+
+**C code generation.** `python scripts/export_c.py` turns the distilled neural MPC (feature extraction, 20-128-128-1 MLP, saturation and rate limit) into dependency-free C99 in [`embedded/`](embedded). It uses no dynamic memory and no recursion; the only dependency is `<math.h>`. CI compiles the code and checks it against the Python controller on 2,900 recorded closed-loop steps.
+
+| | |
+|---|---|
+| Max / mean error vs Python | 1.9×10⁻⁶ / 2.8×10⁻⁷ m/s² |
+| Flash footprint (weights + code, `-Os`) | 77 KB weights, 78.5 KB object; 0 B RAM data |
+| Work per step | 19,072 multiply-accumulates + 257 `tanhf` |
+| Time per step | 12 µs on one x86 core; about 0.6 ms estimated for a 168 MHz Cortex-M4F (not measured on hardware) |
+
+**ROS 2.** [`ros2/neurocruise_ros`](ros2/neurocruise_ros) wraps any controller as a ROS 2 node (`/neurocruise/radar` + `/neurocruise/ego_state` in, `/neurocruise/accel_cmd` out) with a simulator node and a launch file. A software-in-the-loop test drives the hard-brake and cut-in scenarios over real ROS 2 topics inside the official `ros:jazzy` container on every push.
+
+```bash
+ros2 launch neurocruise_ros acc_sil.launch.py controller:=mpc_gru scenario:=hard_brake
+```
+
 ### From dissertation (v1) to NeuroCruise (v2)
 
 ![Legacy vs NeuroCruise](docs/figures/legacy_vs_neurocruise.png)
@@ -153,9 +231,12 @@ neurocruise/
 ├── imitation.py        # neural MPC (DAgger) + NumPy inference + MPC fallback
 ├── rl/                 # Gymnasium env, SAC controller, RSS-style safety shield
 ├── datasets.py         # NGSIM US-101 real-trajectory loader
-├── simulate.py         # closed-loop runner with radar noise and cut-in events
+├── platoon.py          # multi-vehicle platoon simulation and string-stability metrics
+├── simulate.py         # closed-loop runner: radar noise, latency, dropouts, dead time, road grade, cut-ins
 └── metrics.py          # TTC, headway, jerk, safe-distance violation, RMSE, settling
-app.py                  # Streamlit dashboard
+app.py                  # Streamlit dashboard (also packaged in the Dockerfile)
+embedded/               # generated C99 neural MPC + verification harness
+ros2/neurocruise_ros/   # ROS 2 package: controller node, simulator node, launch file, SIL test
 scripts/                # train_predictor, train_rl, train_neural_mpc, tune_mpc, benchmark, figures
 models/                 # trained weights (GRU, quantile GRU, neural MPC, SAC)
 ```
@@ -181,6 +262,15 @@ python scripts/tune_mpc.py --trials 30                                   # Optun
 python scripts/train_rl.py --steps 200000                                # SAC, ~1-2 h
 python scripts/fetch_ngsim.py && python scripts/validate_real.py         # real-world validation, ~10 min
 python scripts/make_figures.py
+python scripts/robustness.py && python scripts/string_stability.py      # ~30 min
+python scripts/statistics.py --train-seeds                              # bootstrap CIs + seed variance
+python scripts/export_c.py                                              # C code + verification
+```
+
+Docker:
+
+```bash
+docker build -t neurocruise . && docker run -p 8501:8501 neurocruise     # dashboard on localhost:8501
 ```
 
 ```python
@@ -213,9 +303,14 @@ print(compute_metrics(simulate(mpc, S.hard_brake())))
 - [x] SAC deep-RL agent with RSS-style safety shield
 - [x] Streamlit dashboard, Monte-Carlo benchmark, CI
 - [x] Real-world validation and sim-to-real fine-tuning on NGSIM US-101
+- [x] Bootstrap confidence intervals and training-seed variance
+- [x] Robustness study (actuator mismatch, sensor latency and dropouts, dead time, road grade)
+- [x] Platoon string-stability analysis
+- [x] C99 code generation of the neural MPC, verified against Python
+- [x] ROS 2 package with software-in-the-loop CI test
 - [ ] Free-flow motorway validation on highD (research licence)
-- [ ] Multi-vehicle platoon / string-stability study
-- [ ] C code generation of the neural MPC for a microcontroller target
+- [ ] Measured timing on a microcontroller development board
+- [ ] Cooperative ACC (V2V) for even shorter string-stable gaps
 
 ## Author
 

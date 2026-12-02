@@ -18,8 +18,8 @@ try:
     import torch
     from torch import nn
 except ImportError:  # pragma: no cover - torch is optional for the core sim
-    torch = None
-    nn = None
+    torch = None  # type: ignore[assignment]
+    nn = None  # type: ignore[assignment]
 
 V_SCALE = 5.0      # m/s, normalisation of speed deltas
 V_ABS = 30.0       # m/s, normalisation of absolute speed

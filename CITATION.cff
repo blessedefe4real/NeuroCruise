@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use NeuroCruise, please cite it as below."
+title: "NeuroCruise: Learning-Augmented Model Predictive Control for Adaptive Cruise Control"
+authors:
+  - family-names: Jegbefumwen
+    given-names: Blessed Efosa
+    affiliation: "University of Salford"
+version: 0.4.0
+date-released: 2026-12-01
+license: MIT
+repository-code: "https://github.com/blessedefe4real/NeuroCruise"
+keywords:
+  - adaptive cruise control
+  - model predictive control
+  - deep learning
+  - reinforcement learning
+  - autonomous driving

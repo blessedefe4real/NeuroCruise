@@ -1,3 +1,6 @@
+# Runtime requirements (also used by Streamlit Community Cloud for the live demo).
+# The CPU-only PyTorch index keeps the install small.
+--extra-index-url https://download.pytorch.org/whl/cpu
 numpy>=1.24
 scipy>=1.10
 osqp>=1.0
@@ -5,9 +8,7 @@ pandas>=2.0
 matplotlib>=3.7
 tabulate>=0.9
 torch>=2.1
-pytest>=7
 gymnasium>=0.29
 stable-baselines3>=2.3
-optuna>=3.5
 streamlit>=1.40
 altair>=5

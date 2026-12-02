@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>neurocruise_ros</name>
+  <version>0.4.0</version>
+  <description>ROS 2 wrapper for the NeuroCruise adaptive cruise controllers (MPC, learning-augmented MPC, neural MPC, PID).</description>
+  <maintainer email="blessedefe4real@users.noreply.github.com">Blessed Efosa Jegbefumwen</maintainer>
+  <license>MIT</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

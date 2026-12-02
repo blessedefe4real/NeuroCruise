@@ -44,7 +44,7 @@ class ACCEnv(gym.Env):
         self.radar_noise, self.history_len = radar_noise, history_len
         self.action_space = spaces.Box(-1.0, 1.0, shape=(1,), dtype=np.float32)
         self.observation_space = spaces.Box(-10.0, 10.0, shape=(OBS_DIM,), dtype=np.float32)
-        self.scenario = None
+        self.scenario: S.Scenario = S.dissertation()   # replaced on reset()
 
     # map [-1, 1] -> [u_min, u_max] (asymmetric)
     def action_to_u(self, a: float) -> float:

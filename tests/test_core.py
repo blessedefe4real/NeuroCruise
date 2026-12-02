@@ -72,3 +72,19 @@ def test_ngsim_file_roundtrip(tmp_path):
     back = load_speed_traces(path, smooth=False)
     assert len(back) == 2 and np.max(np.abs(back[0] - traces[0])) < 0.006
     assert real_scenarios(back)[0].steps == len(traces[0])
+
+
+def test_disturbances_ideal_is_identity_and_delay_hurts():
+    from neurocruise.simulate import Disturbances
+    sc = S.hard_brake()
+    base = simulate(ACCMPC(), sc)
+    ideal = simulate(ACCMPC(), sc, dist=Disturbances())
+    assert np.allclose(base.d, ideal.d)
+    delayed = compute_metrics(simulate(ACCMPC(), sc, dist=Disturbances(sensor_delay_s=0.3, actuator_delay_s=0.2)))
+    assert delayed["min_ttc_s"] <= compute_metrics(base)["min_ttc_s"] + 1e-6
+
+
+def test_platoon_string_stable_at_nominal_gap():
+    from neurocruise.platoon import braking_pulse, simulate_platoon, string_stability
+    r = string_stability(simulate_platoon(PIDACC, braking_pulse(duration=50), n=4))
+    assert not r["collided"] and r["string_stable"]

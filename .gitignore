@@ -6,3 +6,4 @@ __pycache__/
 .ipynb_checkpoints/
 models/rl_ckpt/
 data/
+models/rl_ckpt*/
