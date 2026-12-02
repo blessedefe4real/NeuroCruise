@@ -262,6 +262,7 @@ python scripts/train_neural_mpc.py                                       # DAgge
 python scripts/tune_mpc.py --trials 30                                   # Optuna, ~6 min
 python scripts/train_rl.py --steps 200000                                # SAC, ~1-2 h
 python scripts/fetch_ngsim.py && python scripts/validate_real.py         # real-world validation, ~10 min
+python scripts/validate_highd.py                                         # highD + human-driver baseline (needs data/highd/, research licence)
 python scripts/make_figures.py
 python scripts/robustness.py && python scripts/string_stability.py      # ~30 min
 python scripts/statistics.py --train-seeds                              # bootstrap CIs + seed variance
@@ -309,7 +310,7 @@ print(compute_metrics(simulate(mpc, S.hard_brake())))
 - [x] Platoon string-stability analysis
 - [x] C99 code generation of the neural MPC, verified against Python
 - [x] ROS 2 package with software-in-the-loop CI test
-- [ ] Free-flow motorway validation on highD (research licence)
+- [ ] Free-flow motorway validation on highD: loader, human-driver baseline and tests are ready (`neurocruise/highd.py`, `scripts/validate_highd.py`); waiting for data access
 - [ ] Measured timing on a microcontroller development board
 - [ ] Cooperative ACC (V2V) for even shorter string-stable gaps
 

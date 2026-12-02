@@ -49,7 +49,7 @@ def horizon_rmse(predictors, scs, cfg, stride=10):
     return {n: np.sqrt(np.mean(np.square(e), axis=0)) for n, e in errs.items()}
 
 
-def finetune(base_path, train_scs, epochs=8, lr=3e-4):
+def finetune(base_path, train_scs, epochs=8, lr=3e-4, out="models/lead_gru_ngsim.pt", name="gru_ngsim"):
     ckpt = torch.load(base_path, map_location="cpu", weights_only=False)
     pred = GRUPredictor.load(base_path)
     model, cfg = pred.model, pred.cfg
@@ -67,10 +67,10 @@ def finetune(base_path, train_scs, epochs=8, lr=3e-4):
             loss_fn(model(f[idx], v[idx]), Y[idx]).backward()
             opt.step()
     model.eval()
-    out = Path("models/lead_gru_ngsim.pt")
+    out = Path(out)
     torch.save({"cfg": ckpt["cfg"], "state_dict": model.state_dict()}, out)
     print(f"fine-tuned on {len(X):,} real windows -> {out}")
-    p = GRUPredictor(model, cfg); p.name = "gru_ngsim"
+    p = GRUPredictor(model, cfg); p.name = name
     return p
 
 
