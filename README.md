@@ -2,6 +2,7 @@
 
 **Learning-augmented Model Predictive Control for Adaptive Cruise Control**
 
+[![Live demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://neurocruise.streamlit.app)
 [![CI](https://github.com/blessedefe4real/NeuroCruise/actions/workflows/ci.yml/badge.svg)](https://github.com/blessedefe4real/NeuroCruise/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![PyTorch](https://img.shields.io/badge/PyTorch-GRU%20%7C%20MLP-ee4c2c)
@@ -27,7 +28,7 @@ It is the v2 of my MSc dissertation, *"Simulation and Analysis of Adaptive Cruis
 
 ![Demo: textbook MPC vs learning-augmented MPC in a hard-brake event](docs/figures/demo.gif)
 
-**Try it interactively:** `streamlit run app.py` (or `docker run -p 8501:8501 neurocruise`) opens a dashboard where you pick the scenario, set speed, time gap, radar noise and controllers, then compare the KPIs side by side.
+**Try it in your browser: [neurocruise.streamlit.app](https://neurocruise.streamlit.app)**, no install needed. Locally: `streamlit run app.py` (or `docker run -p 8501:8501 neurocruise`) opens a dashboard where you pick the scenario, set speed, time gap, radar noise and controllers, then compare the KPIs side by side.
 
 **At a glance**
 

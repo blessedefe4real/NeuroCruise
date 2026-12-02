@@ -111,10 +111,9 @@ with st.spinner("Simulating…"):
         tr = simulate(ctrl, sc, acc=acc, radar_noise=noise)
         m = compute_metrics(tr, acc)
         rows.append({"Controller": name, **m})
-        frames.append(pd.DataFrame({"t": tr.t, "Gap [m]": tr.d, "Speed [m/s]": tr.v,
-                                    "Accel [m/s²]": tr.a, "Controller": name}))
+        frames.append(pd.DataFrame({"t": tr.t, "gap": tr.d, "speed": tr.v, "accel": tr.a, "Controller": name}))
 df = pd.concat(frames)
-lead = pd.DataFrame({"t": sc.time, "Speed [m/s]": sc.v_lead, "Controller": "Lead vehicle"})
+lead = pd.DataFrame({"t": sc.time, "speed": sc.v_lead, "Controller": "Lead vehicle"})
 
 kpi = pd.DataFrame(rows).set_index("Controller")
 c1, c2, c3, c4 = st.columns(4)
@@ -122,16 +121,19 @@ best = kpi["min_ttc_s"].idxmax()
 c1.metric("Collisions", int(kpi["collision"].sum()))
 c2.metric("Best min TTC", f"{kpi['min_ttc_s'].max():.2f} s", best)
 c3.metric("Smoothest (jerk RMS)", f"{kpi['jerk_rms'].min():.2f}", kpi["jerk_rms"].idxmin())
-c4.metric("Fastest step", f"{kpi['solve_ms_mean'].min():.2f} ms", kpi["solve_ms_mean"].idxmin())
+timed = kpi["solve_ms_mean"].dropna()
+c4.metric("Fastest controller", f"{timed.min():.2f} ms" if len(timed) else "–", timed.idxmin() if len(timed) else None)
 
 domain = list(chosen) + ["Lead vehicle"]
 rng = [COLORS.get(c, "#888888") for c in chosen] + ["#52514e"]
 color = alt.Color("Controller:N", scale=alt.Scale(domain=domain, range=rng))
-for col, extra in (("Gap [m]", None), ("Speed [m/s]", lead), ("Accel [m/s²]", None)):
+# plain column names: Vega-Lite treats "[...]" in a field name as a nested lookup
+for col, title, extra in (("gap", "Gap [m]", None), ("speed", "Speed [m/s]", lead), ("accel", "Accel [m/s²]", None)):
     data = pd.concat([df, extra]) if extra is not None else df
     chart = (alt.Chart(data).mark_line(strokeWidth=2)
-             .encode(x=alt.X("t:Q", title="Time [s]"), y=alt.Y(f"{col}:Q", title=col), color=color,
-                     tooltip=["Controller", alt.Tooltip("t:Q", format=".1f"), alt.Tooltip(f"{col}:Q", format=".2f")])
+             .encode(x=alt.X("t:Q", title="Time [s]"), y=alt.Y(f"{col}:Q", title=title), color=color,
+                     tooltip=["Controller", alt.Tooltip("t:Q", title="Time [s]", format=".1f"),
+                              alt.Tooltip(f"{col}:Q", title=title, format=".2f")])
              .properties(height=220).interactive())
     st.altair_chart(chart, width="stretch")
 
