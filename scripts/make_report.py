@@ -69,7 +69,7 @@ def main():
     s = []
     s += [P("NeuroCruise: Learning-Augmented Model Predictive Control for Adaptive Cruise Control", title),
           P("Blessed Efosa Jegbefumwen · MSc Advanced Control Systems, University of Salford · Technical report v0.4, "
-            "December 2026", sub), Spacer(1, 6)]
+            "December 2026 · Live demo: neurocruise.streamlit.app", sub), Spacer(1, 6)]
     s += [P("<b>Abstract.</b> Adaptive cruise control (ACC) must keep a safe, comfortable distance to a car whose "
             "future behaviour is unknown. Textbook model predictive control (MPC) assumes the lead car keeps its "
             "current speed. NeuroCruise replaces that assumption with a learned GRU forecaster and embeds it in a "
@@ -153,12 +153,16 @@ def main():
         "<b>ROS 2.</b> Controller and simulator nodes with a launch file. A software-in-the-loop test drives the "
         "hard-brake and cut-in scenarios over ROS 2 topics in the <font face='Courier'>ros:jazzy</font> container "
         "on every push.",
-        "<b>Quality.</b> 19 unit tests, ruff, mypy, coverage, dashboard smoke test, bit-accuracy check for the C "
-        "code, Docker image and a Streamlit dashboard.",
+        "<b>Quality.</b> 23 unit tests, ruff, mypy, coverage, dashboard smoke test, bit-accuracy check for the C "
+        "code and a Docker image.",
+        "<b>Live demo.</b> An interactive dashboard runs every controller in the browser at "
+        "<link href='https://neurocruise.streamlit.app' color='#2a78d6'>neurocruise.streamlit.app</link>.",
     ])
     s += [P("5  Limitations and next steps", h1),
           P("Controllers are trained on synthetic traffic, and only the forecaster is fine-tuned on real data. NGSIM "
-            "is congested urban-freeway traffic; free-flow motorway data (highD) is the next test. Microcontroller "
+            "is congested urban-freeway traffic. Free-flow motorway data (highD) is the next test: the loader, a "
+            "human-driver baseline (each controller replays the situations real drivers faced) and tests are ready, "
+            "and data access has been requested. Microcontroller "
             "timing is estimated, not measured. Cooperative ACC with V2V communication should push string-stable gaps "
             "below 0.8 s. The RL agent remains the weakest component and depends on its shield.")]
     s += [P("<b>Key references.</b> Rawlings, Mayne &amp; Diehl, <i>Model Predictive Control</i> (2017); Stellato et al., "
