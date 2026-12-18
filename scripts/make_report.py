@@ -68,7 +68,7 @@ def footer(canvas, doc):
 def main():
     s = []
     s += [P("NeuroCruise: Learning-Augmented Model Predictive Control for Adaptive Cruise Control", title),
-          P("Blessed Efosa Jegbefumwen · MSc Advanced Control Systems, University of Salford · Technical report v0.4, "
+          P("Blessed Jegbefumwen · MSc Advanced Control Systems, University of Salford · Technical report v0.4, "
             "December 2026 · Live demo: neurocruise.streamlit.app", sub), Spacer(1, 6)]
     s += [P("<b>Abstract.</b> Adaptive cruise control (ACC) must keep a safe, comfortable distance to a car whose "
             "future behaviour is unknown. Textbook model predictive control (MPC) assumes the lead car keeps its "
@@ -173,7 +173,7 @@ def main():
     out = Path("docs/NeuroCruise_Technical_Report.pdf")
     SimpleDocTemplate(str(out), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=15 * mm,
                       bottomMargin=16 * mm, title="NeuroCruise technical report",
-                      author="Blessed Efosa Jegbefumwen").build(s, onFirstPage=footer, onLaterPages=footer)
+                      author="Blessed Jegbefumwen").build(s, onFirstPage=footer, onLaterPages=footer)
     print("saved", out)
 
 

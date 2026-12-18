@@ -4,7 +4,7 @@ type: software
 title: "NeuroCruise: Learning-Augmented Model Predictive Control for Adaptive Cruise Control"
 authors:
   - family-names: Jegbefumwen
-    given-names: Blessed Efosa
+    given-names: Blessed
     affiliation: "Independent researcher"
 version: 0.4.1
 date-released: 2026-12-18

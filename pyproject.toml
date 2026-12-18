@@ -9,7 +9,7 @@ description = "Learning-augmented Model Predictive Control for Adaptive Cruise C
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Blessed Efosa Jegbefumwen" }]
+authors = [{ name = "Blessed Jegbefumwen" }]
 dependencies = ["numpy>=1.24", "scipy>=1.10", "osqp>=1.0", "pandas>=2.0", "matplotlib>=3.7", "tabulate>=0.9"]
 
 [project.optional-dependencies]

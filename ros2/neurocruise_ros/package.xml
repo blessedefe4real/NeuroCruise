@@ -3,7 +3,7 @@
   <name>neurocruise_ros</name>
   <version>0.4.0</version>
   <description>ROS 2 wrapper for the NeuroCruise adaptive cruise controllers (MPC, learning-augmented MPC, neural MPC, PID).</description>
-  <maintainer email="blessedefe4real@users.noreply.github.com">Blessed Efosa Jegbefumwen</maintainer>
+  <maintainer email="blessedefe4real@users.noreply.github.com">Blessed Jegbefumwen</maintainer>
   <license>MIT</license>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>std_msgs</exec_depend>

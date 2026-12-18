@@ -15,7 +15,7 @@ setup(
     ],
     install_requires=["setuptools"],
     zip_safe=True,
-    maintainer="Blessed Efosa Jegbefumwen",
+    maintainer="Blessed Jegbefumwen",
     description="ROS 2 wrapper for NeuroCruise ACC controllers",
     license="MIT",
     entry_points={"console_scripts": [

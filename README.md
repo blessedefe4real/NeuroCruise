@@ -317,7 +317,7 @@ print(compute_metrics(simulate(mpc, S.hard_brake())))
 
 ## Author
 
-**Blessed Efosa Jegbefumwen**, MSc Advanced Control Systems, University of Salford.
+**Blessed Jegbefumwen**, MSc Advanced Control Systems, University of Salford.
 Supervisor of the original dissertation: Dr Amir Nourian.
 
 Licensed under MIT.
