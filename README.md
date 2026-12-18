@@ -3,6 +3,7 @@
 **Learning-augmented Model Predictive Control for Adaptive Cruise Control**
 
 [![Live demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://neurocruise.streamlit.app)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25395084.svg)](https://doi.org/10.5281/zenodo.25395084)
 [![CI](https://github.com/blessedefe4real/NeuroCruise/actions/workflows/ci.yml/badge.svg)](https://github.com/blessedefe4real/NeuroCruise/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![PyTorch](https://img.shields.io/badge/PyTorch-GRU%20%7C%20MLP-ee4c2c)

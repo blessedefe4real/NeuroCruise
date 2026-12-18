@@ -9,6 +9,7 @@ authors:
 version: 0.4.1
 date-released: 2026-12-18
 license: MIT
+doi: 10.5281/zenodo.25395084
 repository-code: "https://github.com/blessedefe4real/NeuroCruise"
 keywords:
   - adaptive cruise control
