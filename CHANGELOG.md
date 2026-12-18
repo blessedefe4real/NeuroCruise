@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.4.1] - 2026-12-18
+### Changed
+- Archived on Zenodo for a citable DOI; citation metadata updated.
+
 ## [0.4.0] - 2026-12-01
 ### Added
 - Robustness study: actuator-lag mismatch, radar latency, radar dropouts, actuator dead time, road grade (`scripts/robustness.py`).
